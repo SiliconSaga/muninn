@@ -44,12 +44,14 @@ A temporary add-on is gone when Thunderbird closes. The same page has an **Inspe
 
 **Check that it works**
 
-With `huginn serve` running, ask Huginn:
+With `huginn serve` running, ask Huginn from a terminal in the Huginn repository folder:
 
 ```text
-huginn health
-huginn call mail accounts.list
+.venv\Scripts\huginn health
+.venv\Scripts\huginn call mail accounts.list
 ```
+
+On Linux the program is `.venv/bin/huginn`.
 
 `health` shows mail as `available` with Muninn's version and its granted permissions. Start order does not matter: if Huginn is not running when Thunderbird starts, Muninn tries again at least once a minute for as long as Thunderbird is open, so allow a minute.
 
@@ -58,6 +60,7 @@ huginn call mail accounts.list
 | `reason` in `huginn health` | What to check |
 |---|---|
 | `Muninn has not connected` | Thunderbird is running and Muninn is enabled; `huginn install` was run by the same Windows or Linux account; wait a minute |
+| Still `Muninn has not connected`, and Muninn's console shows an error each time it tries the relay | The relay registration names the add-on it accepts, `muninn@siliconsaga.net`. Update Huginn and run `huginn install` again; it rewrites the registration and keeps your tokens |
 | `Muninn holds permissions it must not have` | The installed add-on is not this one, or was changed; reinstall from this repository |
 
 **To remove it**, open **Add-ons and Themes**, find Muninn under **Extensions** and choose **Remove**.
