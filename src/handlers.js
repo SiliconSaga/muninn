@@ -34,9 +34,14 @@
     return value;
   }
 
-  // Thunderbird stores the Message-ID without its angle brackets.
-  function bareMessageId(value) {
-    return value.trim().replace(/^</, "").replace(/>$/, "");
+  // Thunderbird stores the Message-ID without its angle brackets. An id that is
+  // empty once they are gone must be refused: an empty filter matches all mail.
+  function messageIdParam(params) {
+    const bare = requireString(params, "message_id").trim().replace(/^</, "").replace(/>$/, "");
+    if (bare === "") {
+      throw new MuninnError("bad_request", "'message_id' is empty");
+    }
+    return bare;
   }
 
   function toDate(params, key) {
@@ -92,11 +97,12 @@
       return exact[0].id;
     }
 
-    // Reads every page of a query, up to a limit, and releases the rest.
+    // Reads every page of a query, up to a limit, and releases the rest. Says
+    // whether anything was left out.
     async function collect(list, limit) {
       const messages = [...list.messages];
       let id = list.id;
-      while (id && messages.length < limit) {
+      while (id && messages.length <= limit) {
         const next = await browser.messages.continueList(id);
         messages.push(...next.messages);
         id = next.id;
@@ -104,13 +110,16 @@
       if (id) {
         await browser.messages.abortList(id);
       }
-      return messages.slice(0, limit);
+      return { messages: messages.slice(0, limit), truncated: Boolean(id) || messages.length > limit };
     }
 
     async function body(messageId) {
       const parts = await browser.messages.listInlineTextParts(messageId);
-      const plain = parts.filter((part) => part.contentType === "text/plain");
-      const chosen = plain.length > 0 ? plain : parts;
+      // Plain text if there is any, else HTML. Other inline text, such as a
+      // calendar invitation, is never mixed into the body.
+      const ofType = (type) => parts.filter((part) => part.contentType === type);
+      const plain = ofType("text/plain");
+      const chosen = plain.length > 0 ? plain : ofType("text/html");
       const text = chosen.map((part) => part.content).join("\n");
       return {
         content_type: chosen.length > 0 ? chosen[0].contentType : "text/plain",
@@ -172,7 +181,7 @@
           query.includeSubFolders = Boolean(params.include_subfolders);
         }
         if (params.message_id !== undefined) {
-          query.headerMessageId = bareMessageId(requireString(params, "message_id"));
+          query.headerMessageId = messageIdParam(params);
         }
         for (const [key, name] of [
           ["author", "author"],
@@ -217,12 +226,13 @@
 
       async "messages.get"(params) {
         const account = requireString(params, "account");
-        const messageId = bareMessageId(requireString(params, "message_id"));
+        const messageId = messageIdParam(params);
         const query = { accountId: account, headerMessageId: messageId };
         if (params.folder !== undefined) {
           query.folderId = await folderId(account, requireString(params, "folder"));
         }
-        const copies = await collect(await browser.messages.query(query), MAX_COPIES);
+        const found = await collect(await browser.messages.query(query), MAX_COPIES);
+        const copies = found.messages;
         if (copies.length === 0) {
           throw new MuninnError("not_found", "no message with that Message-ID in that account");
         }
@@ -237,6 +247,8 @@
             flagged: Boolean(copy.flagged),
             tags: copy.tags || [],
           })),
+          // True when there are more copies than the 50 listed.
+          copies_truncated: found.truncated,
           body: await body(first.id),
           attachments: attachments.map((attachment) => ({
             name: attachment.name,

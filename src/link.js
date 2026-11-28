@@ -23,17 +23,20 @@
     let port = null;
     let failures = 0;
 
-    function send(message) {
-      if (port) {
+    // An answer goes only to the port its request came in on. If that port has
+    // gone, the answer is dropped: on a new connection it could be mistaken for
+    // the answer to another request with the same id.
+    function send(message, origin = port) {
+      if (origin && origin === port) {
         try {
-          port.postMessage(message);
+          origin.postMessage(message);
         } catch (error) {
           // The port closed under us; onDisconnect handles the rest.
         }
       }
     }
 
-    async function onMessage(request) {
+    async function onMessage(request, origin) {
       failures = 0;
       if (!request || typeof request !== "object" || request.id === undefined) {
         return;
@@ -43,23 +46,16 @@
         ? handlers[request.op]
         : null;
       if (!handler) {
-        send({
-          id: request.id,
-          error: { code: "not_found", message: `Muninn has no operation '${request.op}'` },
-        });
+        const message = `Muninn has no operation '${request.op}'`;
+        send({ id: request.id, error: { code: "not_found", message } }, origin);
         return;
       }
       try {
         const params = request.params && typeof request.params === "object" ? request.params : {};
-        send({ id: request.id, result: await handler(params) });
+        send({ id: request.id, result: await handler(params) }, origin);
       } catch (error) {
-        send({
-          id: request.id,
-          error: {
-            code: typeof error.code === "string" ? error.code : "source_error",
-            message: String(error.message || error),
-          },
-        });
+        const code = typeof error.code === "string" ? error.code : "source_error";
+        send({ id: request.id, error: { code, message: String(error.message || error) } }, origin);
       }
     }
 
@@ -72,7 +68,7 @@
         return;
       }
       port = opened;
-      opened.onMessage.addListener(onMessage);
+      opened.onMessage.addListener((request) => onMessage(request, opened));
       opened.onDisconnect.addListener(() => onDisconnect(opened));
     }
 

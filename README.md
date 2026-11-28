@@ -40,10 +40,10 @@ Huginn sends `{id, op, params}` and Muninn answers `{id, result}` or `{id, error
 | `messages.get` | `account`, `message_id`, optional `folder` | `message` (headers), `copies`, `body`, `attachments` (names and sizes) |
 
 - **Naming a message.** Thunderbird's own message ids change when a message moves and do not survive a restart, so they never leave the extension. A message is named by its account id and its `Message-ID` header, written with or without angle brackets.
-- **Copies.** The same message can sit in several folders. `messages.get` returns the content once and lists every copy with its folder and state.
+- **Copies.** The same message can sit in several folders. `messages.get` returns the content once and lists each copy with its folder and state, up to 50; `copies_truncated` says when there are more.
 - **No `Message-ID`.** Such a message appears in search results with `no_message_id: true` and cannot be fetched.
 - **Dates** in `from_date` and `to_date` are compared with the date written in the message when it was sent, not the time it arrived.
-- **Bodies** are plain text when the message has a plain-text part and HTML otherwise; `content_type` says which. A body longer than 200,000 characters is cut and marked `truncated`.
+- **Bodies** are plain text when the message has a plain-text part and HTML otherwise; `content_type` says which. Other inline text, such as a calendar invitation, is left out. A body longer than 200,000 characters is cut and marked `truncated`.
 - **Paging.** `limit` is at most 100 per page. A `cursor` is good only while Thunderbird keeps running.
 
 Besides answering, Muninn sends one thing unprompted: `{event: "mail.arrived", messages: [...]}` when Thunderbird reports new mail in an inbox or ordinary folder.
@@ -56,7 +56,7 @@ node scripts/pack.mjs
 node scripts/fake-thunderbird.js python -m huginn.relay # try it with Huginn, no mail account needed
 ```
 
-Tests run the handlers against a stand-in for Thunderbird's `browser` object in `tests/fake-browser.js`.
+Testing and packing need Node 22.2 or newer; the extension itself needs no Node. Tests run the handlers against a stand-in for Thunderbird's `browser` object in `tests/fake-browser.js`.
 
 ## Licence
 

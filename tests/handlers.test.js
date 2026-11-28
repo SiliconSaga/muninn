@@ -142,6 +142,45 @@ test("get prefers the plain-text part and falls back to HTML", async () => {
   assert.deepEqual(html, { content_type: "text/html", text: "<p>html</p>", truncated: false });
 });
 
+test("a Message-ID that is empty without its brackets is refused, not treated as no filter", async () => {
+  const { handlers } = setup(({ inbox }) => [message(inbox)]);
+  for (const empty of ["<>", " <> ", "<"]) {
+    await assert.rejects(handlers["messages.search"]({ message_id: empty }), { code: "bad_request" });
+    await assert.rejects(handlers["messages.get"]({ account: "account1", message_id: empty }), {
+      code: "bad_request",
+    });
+  }
+});
+
+test("other inline text, such as an invitation, is never mixed into the body", async () => {
+  const parts = [
+    { contentType: "text/calendar", content: "BEGIN:VCALENDAR" },
+    { contentType: "text/html", content: "<p>html</p>" },
+  ];
+  const calendarOnly = [{ contentType: "text/calendar", content: "BEGIN:VCALENDAR" }];
+  const { handlers } = setup(({ inbox }) => [
+    message(inbox, { headerMessageId: "invite@x", parts }),
+    message(inbox, { headerMessageId: "bare@x", parts: calendarOnly }),
+  ]);
+  const get = handlers["messages.get"];
+  const invite = (await get({ account: "account1", message_id: "invite@x" })).body;
+  assert.deepEqual(invite, { content_type: "text/html", text: "<p>html</p>", truncated: false });
+  const bare = (await get({ account: "account1", message_id: "bare@x" })).body;
+  assert.deepEqual(bare, { content_type: "text/plain", text: "", truncated: false });
+});
+
+test("get says when there are more copies than it lists", async () => {
+  const many = ({ inbox }) => Array.from({ length: 51 }, () => message(inbox));
+  const { handlers } = setup(many, { pageSize: 20 });
+  const got = await handlers["messages.get"]({ account: "account1", message_id: "a@example.org" });
+  assert.equal(got.copies.length, 50);
+  assert.equal(got.copies_truncated, true);
+
+  const few = setup(({ inbox }) => [message(inbox), message(inbox)]);
+  const fewer = await few.handlers["messages.get"]({ account: "account1", message_id: "a@example.org" });
+  assert.equal(fewer.copies_truncated, false);
+});
+
 test("get truncates a very long body and says so", async () => {
   const long = [{ contentType: "text/plain", content: "x".repeat(200001) }];
   const { handlers } = setup(({ inbox }) => [message(inbox, { parts: long })]);

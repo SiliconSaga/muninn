@@ -4,6 +4,9 @@
   "private": true,
   "description": "A Thunderbird extension that lets local agents read mail but never send or delete it",
   "license": "Apache-2.0",
+  "engines": {
+    "node": ">=22.2"
+  },
   "scripts": {
     "test": "node --test",
     "build": "node scripts/pack.mjs"

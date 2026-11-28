@@ -98,6 +98,23 @@ test("a message from Huginn resets the quick retries", async () => {
   assert.equal(timers.length, before + 1);
 });
 
+test("an answer that finishes after a reconnect is dropped, not sent on the new port", async () => {
+  let finish;
+  const slow = new Promise((resolve) => {
+    finish = resolve;
+  });
+  const { link, ports } = harness({ slow: () => slow });
+  link.ensure();
+  ports[0].onMessage.fire({ id: "1", op: "slow" });
+  ports[0].onDisconnect.fire();
+  link.ensure();
+  assert.equal(ports.length, 2);
+  finish({ late: true });
+  await settle();
+  assert.deepEqual(ports[0].sent, []);
+  assert.deepEqual(ports[1].sent, []);
+});
+
 test("ensure does nothing while connected, and notices are dropped while not", () => {
   const { link, ports } = harness({});
   link.notify("mail.arrived", { messages: [] });

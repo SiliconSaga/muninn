@@ -40,10 +40,17 @@ function connectNative() {
       pending = pending.subarray(4 + length);
     }
   });
-  child.on("exit", (code) => {
-    console.error(`relay exited (${code}); Muninn will retry`);
-    port.onDisconnect.fire();
-  });
+  // A relay that cannot be started and one that exits both end the port, once.
+  let ended = false;
+  const end = (why) => {
+    if (!ended) {
+      ended = true;
+      console.error(`relay ${why}; Muninn will retry`);
+      port.onDisconnect.fire();
+    }
+  };
+  child.on("error", (error) => end(`could not start (${error.code})`));
+  child.on("exit", (code) => end(`exited (${code})`));
   child.stdin.on("error", () => {});
   port.postMessage = (payload) => {
     const body = Buffer.from(JSON.stringify(payload), "utf8");
