@@ -7,7 +7,7 @@
   "homepage_url": "https://github.com/SiliconSaga/muninn",
   "browser_specific_settings": {
     "gecko": {
-      "id": "muninn@siliconsaga.github.io",
+      "id": "muninn@siliconsaga.net",
       "strict_min_version": "128.0"
     }
   },

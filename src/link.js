@@ -19,9 +19,20 @@
   const QUICK_RETRY_MS = 15000;
   const QUICK_RETRIES = 12;
 
-  function createLink({ browser, handlers, setTimer = setTimeout }) {
+  function createLink({ browser, handlers, setTimer = setTimeout, log = console.warn }) {
     let port = null;
     let failures = 0;
+    let lastReported = null;
+
+    // Says why the relay could not be reached, in the extension's console. The
+    // same reason is said once, not on every retry.
+    function report(error) {
+      const reason = error ? String(error.message || error) : "the relay closed the connection";
+      if (reason !== lastReported) {
+        lastReported = reason;
+        log(`Muninn: no connection to Huginn's relay: ${reason}`);
+      }
+    }
 
     // An answer goes only to the port its request came in on. If that port has
     // gone, the answer is dropped: on a new connection it could be mistaken for
@@ -38,6 +49,7 @@
 
     async function onMessage(request, origin) {
       failures = 0;
+      lastReported = null;
       if (!request || typeof request !== "object" || request.id === undefined) {
         return;
       }
@@ -64,19 +76,21 @@
       try {
         opened = browser.runtime.connectNative(RELAY_NAME);
       } catch (error) {
-        onDisconnect(null);
+        onDisconnect(null, error);
         return;
       }
       port = opened;
       opened.onMessage.addListener((request) => onMessage(request, opened));
-      opened.onDisconnect.addListener(() => onDisconnect(opened));
+      // Thunderbird hands the listener the port, with the reason in its `error`.
+      opened.onDisconnect.addListener((gone) => onDisconnect(opened, gone && gone.error));
     }
 
-    function onDisconnect(closed) {
+    function onDisconnect(closed, error) {
       if (closed !== null && closed !== port) {
         return;
       }
       port = null;
+      report(error);
       failures += 1;
       if (failures <= QUICK_RETRIES) {
         setTimer(ensure, QUICK_RETRY_MS);

@@ -19,13 +19,51 @@ Never requested: anything that sends (`compose`, `compose.send`), deletes (`mess
 
 ## Install
 
-1. Install and start Huginn; its `huginn install` registers the relay that Muninn connects to.
-2. Run `node scripts/pack.mjs` to write `dist/muninn.xpi`.
-3. In Thunderbird: **Add-ons and Themes → gear menu → Install Add-on From File**, and pick the `.xpi`. While developing, **Debug Add-ons → Load Temporary Add-on** and pick `manifest.json` instead.
+You need Thunderbird 128 or newer, and [Huginn](https://github.com/SiliconSaga/huginn) installed for your account: its `huginn install` registers the relay program Muninn connects to. Follow Huginn's README first.
 
-Needs Thunderbird 128 or newer.
+**To keep it installed**
 
-Start order does not matter. If Huginn is not running, Muninn tries again every 15 seconds for the first few minutes, then once a minute for as long as Thunderbird is open.
+1. Build the add-on file. In a terminal in this repository, with Node 22.2 or newer:
+
+   ```text
+   node scripts/pack.mjs
+   ```
+
+   This writes `dist/muninn.xpi`.
+
+2. In Thunderbird, open the menu (☰) and choose **Add-ons and Themes**.
+3. Press the gear icon near the top of that page and choose **Install Add-on From File…**, then pick `dist/muninn.xpi`.
+4. Thunderbird lists what Muninn asks for. It should name reading your mail and accounts and exchanging messages with other programs, and nothing about sending or deleting. Press **Add**.
+
+**To try it without installing**
+
+1. On the **Add-ons and Themes** page, press the gear icon and choose **Debug Add-ons**.
+2. Press **Load Temporary Add-on…** and pick `manifest.json` in this repository.
+
+A temporary add-on is gone when Thunderbird closes. The same page has an **Inspect** button that opens Muninn's console, where errors show.
+
+**Check that it works**
+
+With `huginn serve` running, ask Huginn from a terminal in the Huginn repository folder:
+
+```text
+.venv\Scripts\huginn health
+.venv\Scripts\huginn call mail accounts.list
+```
+
+On Linux the program is `.venv/bin/huginn`.
+
+`health` shows mail as `available` with Muninn's version and its granted permissions. Start order does not matter: if Huginn is not running when Thunderbird starts, Muninn tries again at least once a minute for as long as Thunderbird is open, so allow a minute.
+
+**If mail stays unavailable**
+
+| `reason` in `huginn health` | What to check |
+|---|---|
+| `Muninn has not connected` | Thunderbird is running and Muninn is enabled; `huginn install` was run by the same Windows or Linux account; wait a minute |
+| Still `Muninn has not connected`, and Muninn's console (the **Inspect** button under **Debug Add-ons**) has a line starting `Muninn: no connection to Huginn's relay` | The line gives Thunderbird's reason. If Huginn is running, the usual cause is the relay registration, which names the add-on it accepts, `muninn@siliconsaga.net`. Update Huginn and, in the Huginn repository folder, run `.venv\Scripts\huginn install` again (`.venv/bin/huginn install` on Linux); it rewrites the registration and keeps your tokens |
+| `Muninn holds permissions it must not have` | The installed add-on is not this one, or was changed; reinstall from this repository |
+
+**To remove it**, open **Add-ons and Themes**, find Muninn under **Extensions** and choose **Remove**.
 
 ## Operations
 
