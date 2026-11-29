@@ -60,7 +60,7 @@ On Linux the program is `.venv/bin/huginn`.
 | `reason` in `huginn health` | What to check |
 |---|---|
 | `Muninn has not connected` | Thunderbird is running and Muninn is enabled; `huginn install` was run by the same Windows or Linux account; wait a minute |
-| Still `Muninn has not connected`, and Muninn's console shows an error each time it tries the relay | The relay registration names the add-on it accepts, `muninn@siliconsaga.net`. Update Huginn and run `huginn install` again; it rewrites the registration and keeps your tokens |
+| Still `Muninn has not connected`, and Muninn's console (the **Inspect** button under **Debug Add-ons**) has a line starting `Muninn: no connection to Huginn's relay` | The line gives Thunderbird's reason. If Huginn is running, the usual cause is the relay registration, which names the add-on it accepts, `muninn@siliconsaga.net`. Update Huginn and, in the Huginn repository folder, run `.venv\Scripts\huginn install` again (`.venv/bin/huginn install` on Linux); it rewrites the registration and keeps your tokens |
 | `Muninn holds permissions it must not have` | The installed add-on is not this one, or was changed; reinstall from this repository |
 
 **To remove it**, open **Add-ons and Themes**, find Muninn under **Extensions** and choose **Remove**.
