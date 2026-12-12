@@ -41,7 +41,7 @@ test("no Experiment code is declared", () => {
 });
 
 test("the extension id is the one Huginn's relay allows", () => {
-  assert.equal(manifest.browser_specific_settings.gecko.id, "muninn@siliconsaga.github.io");
+  assert.equal(manifest.browser_specific_settings.gecko.id, "muninn@siliconsaga.net");
 });
 
 test("no source file calls an interface that sends or deletes", () => {

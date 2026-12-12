@@ -21,9 +21,28 @@ function harness(handlers) {
       },
     },
   };
-  const link = createLink({ browser, handlers, setTimer: (fn, ms) => timers.push({ fn, ms }) });
-  return { link, ports, timers };
+  const logged = [];
+  const link = createLink({
+    browser,
+    handlers,
+    setTimer: (fn, ms) => timers.push({ fn, ms }),
+    log: (line) => logged.push(line),
+  });
+  return { link, ports, timers, logged };
 }
+
+test("the reason the relay is out of reach is logged once, not on every retry", () => {
+  const { link, ports, timers, logged } = harness({});
+  link.ensure();
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    ports.at(-1).onDisconnect.fire({ error: { message: "No such native application huginn_relay" } });
+    timers.at(-1).fn();
+  }
+  assert.equal(logged.length, 1);
+  assert.match(logged[0], /No such native application huginn_relay/);
+  ports.at(-1).onDisconnect.fire();
+  assert.equal(logged.length, 2, "a different reason is logged");
+});
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
